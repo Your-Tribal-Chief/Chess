@@ -1,0 +1,8 @@
+<resources>
+    <color name="arena_ink">#0A0F12</color>
+    <style name="Theme.OfflineArena" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/arena_ink</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+    </style>
+</resources>

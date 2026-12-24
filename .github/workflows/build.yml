@@ -1,24 +1,26 @@
-name: Build Android Debug APK
+name: Build Offline Arena
 
 on:
   push:
+    branches: [ main, master, offline-arena ]
+  pull_request:
     branches: [ main, master ]
   workflow_dispatch:
 
+permissions:
+  contents: read
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   build:
-    name: Assemble Debug APK
+    name: Test and assemble
     runs-on: ubuntu-latest
-
+    timeout-minutes: 45
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-
-      - name: Unzip project archive if present
-        run: |
-          if [ -f "ChessApp-Android.zip" ]; then
-            unzip -o ChessApp-Android.zip -x ".github/*" -d .
-          fi
+      - uses: actions/checkout@v4
 
       - name: Set up Temurin JDK 17
         uses: actions/setup-java@v4
@@ -31,12 +33,102 @@ jobs:
         with:
           gradle-version: 8.10.2
 
-      - name: Build Debug APK
+      # The engine tests talk to a real Stockfish built from the sources in this repository.
+      - name: Build Stockfish for the unit tests
+        run: |
+          cp -r app/src/main/cpp/stockfish/src /tmp/sf
+          cp app/src/main/assets/nn-5af11540bbfe.nnue /tmp/sf/
+          make -C /tmp/sf -j"$(nproc)" build ARCH=x86-64-modern > /tmp/sf-build.log 2>&1 || { tail -40 /tmp/sf-build.log; exit 1; }
+          echo "STOCKFISH_BIN=/tmp/sf/stockfish" >> "$GITHUB_ENV"
+          echo "STOCKFISH_NET=/tmp/sf/nn-5af11540bbfe.nnue" >> "$GITHUB_ENV"
+
+      - name: Run unit tests
+        run: gradle testDebugUnitTest --stacktrace
+
+      - name: Assemble debug APK
         run: gradle assembleDebug --stacktrace
 
-      - name: Upload Debug APK artifact
+      - name: Verify APK
+        run: |
+          APK=app/build/outputs/apk/debug/app-debug.apk
+          BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          { ls -l "$APK"; sha256sum "$APK"; "$BT/aapt2" dump badging "$APK" | grep -E "^package|sdkVersion|targetSdk|native-code|uses-permission"; "$BT/apksigner" verify --verbose --print-certs "$APK"; unzip -l "$APK" | grep -E "stockfish|nnue"; } | tee verify.txt
+          test "$(unzip -l "$APK" | grep -c 'lib/.*/libstockfish.so')" = 3
+
+      - name: Upload debug APK
         uses: actions/upload-artifact@v4
         with:
-          name: ChessApp-Debug-APK
+          name: OfflineArena-Debug-APK
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
+
+      - name: Upload build report
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-report
+          path: verify.txt
+
+  device:
+    name: Play on an emulator (API ${{ matrix.api }})
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        api: [ 24, 34 ]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: 8.10.2
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - name: Build test APKs
+        run: gradle assembleDebug assembleDebugAndroidTest
+      - name: Run smoke tests
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: ${{ matrix.api }}
+          arch: x86_64
+          target: ${{ matrix.api == 24 && 'default' || 'google_apis' }}
+          profile: pixel_5
+          cores: 4
+          ram-size: 4096M
+          disable-animations: false
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          script: bash scripts/device-test.sh device-${{ matrix.api }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: device-${{ matrix.api }}
+          path: device-${{ matrix.api }}
+
+  publish:
+    name: Publish pre-release
+    needs: [ build, device ]
+    if: always() && needs.build.result == 'success' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: out
+      - name: Upload files
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DEVICE: ${{ needs.device.result }}
+        run: |
+          cp out/OfflineArena-Debug-APK/app-debug.apk OfflineArena-Debug-APK.apk
+          (cd out && zip -qr ../test-report.zip build-report device-* 2>/dev/null) || true
+          TAG="build-${GITHUB_REF_NAME//\//-}"
+          gh release delete "$TAG" --repo "$GITHUB_REPOSITORY" --cleanup-tag --yes 2>/dev/null || true
+          gh release create "$TAG" OfflineArena-Debug-APK.apk test-report.zip --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease \
+            --title "Offline Arena, latest build of $GITHUB_REF_NAME" --notes "Commit $GITHUB_SHA. Emulator tests: $DEVICE."
