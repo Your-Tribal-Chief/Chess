@@ -233,7 +233,7 @@ fun PickScreen(c: ArenaController, online: Boolean) {
                         GameArt(g, Modifier.size(104.dp, 84.dp))
                         Column(Modifier.weight(1f).padding(start = 12.dp)) {
                             Text(g.title, style = MaterialTheme.typography.titleLarge, color = Color.White)
-                            Text(if (online) (if (g.maxPlayers > 2) "${g.playerCounts.first()} to ${g.maxPlayers} players" else "2 players") else g.tagline, style = MaterialTheme.typography.bodyMedium, color = Color.White.copy(alpha = 0.75f))
+                            Text(if (online) (if (g.maxPlayers > 2) (if (g == GameType.CARROM) "2 or 4 players" else "2 to ${g.maxPlayers} players") else "2 players") else g.tagline, style = MaterialTheme.typography.bodyMedium, color = Color.White.copy(alpha = 0.75f))
                         }
                         Icon(ArenaIcons.Back, null, Modifier.padding(end = 10.dp).size(20.dp).graphicsLayer { rotationZ = 180f }, tint = g.tone.accent)
                     }
