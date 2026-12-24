@@ -222,7 +222,7 @@ private fun bakeCarrom(px: Int): ImageBitmap = bake(px, px) {
     val c = p(0.5, 0.5)
     drawCircle(ink, u * 0.118f, c, style = Stroke(u * 0.006f)); drawCircle(ink, u * 0.106f, c, style = Stroke(u * 0.002f))
     for (k in 0..7) rotate(k * 45f, c) {
-        val tip = Offset(c.x, c.y - u * 0.088f)
+        val tip = Offset(c.x, c.y - u * 0.068f)
         for ((s, col) in listOf(-1 to red, 1 to ink)) drawPath(Path().apply { moveTo(tip.x, tip.y); lineTo(c.x, c.y); lineTo(c.x + s * u * 0.024f, c.y - u * 0.042f); close() }, col.copy(alpha = 0.82f))
     }
     drawCircle(Color(0xFFF1D29B), u * 0.0235f, c); drawCircle(red, u * 0.0235f, c, style = Stroke(u * 0.005f))

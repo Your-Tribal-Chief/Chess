@@ -55,22 +55,19 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import kotlin.math.PI
-import kotlin.math.cos
 import kotlin.math.sin
 
-/** Dark floor with two slow floodlights in the colours of the current game. */
+/** Dark floor with two floodlights in the colours of the current game. Static, so it costs no frames. */
 @Composable
 fun ArenaBackground(tone: GameTone? = null, modifier: Modifier = Modifier, content: @Composable BoxScope.() -> Unit) {
     val a by animateColorAsState(tone?.glow ?: Arena.EmeraldDeep, tween(700))
     val b by animateColorAsState(tone?.deep ?: Color(0xFF17333B), tween(700))
-    val drift by rememberInfiniteTransition().animateFloat(0f, 1f, infiniteRepeatable(tween(26_000, easing = LinearEasing)))
     Box(
         modifier.fillMaxSize().background(Arena.Ink).drawBehind {
-            val t = drift * 2 * PI.toFloat()
             val r = size.maxDimension
-            val p = Offset(size.width * (0.15f + 0.12f * sin(t)), size.height * (-0.04f + 0.05f * cos(t)))
+            val p = Offset(size.width * 0.15f, 0f)
             drawCircle(Brush.radialGradient(listOf(a.copy(alpha = 0.42f), Color.Transparent), p, r * 0.62f), r * 0.62f, p)
-            val q = Offset(size.width * (1.0f + 0.10f * cos(t)), size.height * (0.82f + 0.06f * sin(t)))
+            val q = Offset(size.width * 1.05f, size.height * 0.82f)
             drawCircle(Brush.radialGradient(listOf(b.copy(alpha = 0.85f), Color.Transparent), q, r * 0.60f), r * 0.60f, q)
         },
         content = content,

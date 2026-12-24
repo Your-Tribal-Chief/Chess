@@ -5,8 +5,16 @@ adb logcat -c || true
 adb install -r -g app/build/outputs/apk/debug/app-debug.apk
 adb install -r app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
 adb shell settings put secure immersive_mode_confirmations confirmed || true
-timeout 1500 adb shell am instrument -w -r com.tribalchief.offlinearena.test/androidx.test.runner.AndroidJUnitRunner | tee "$out/result.txt"
+timeout 780 adb shell am instrument -w -r com.tribalchief.offlinearena.test/androidx.test.runner.AndroidJUnitRunner > "$out/result.txt"
+code=$?
+if [ "$code" = 124 ]; then
+  echo "Timed out. Main thread:"
+  adb root > /dev/null 2>&1; sleep 4
+  pid=$(adb shell pidof com.tribalchief.offlinearena | tr -d '\r')
+  adb shell debuggerd -b "$pid" 2>/dev/null | head -60
+fi
 adb pull /sdcard/Android/data/com.tribalchief.offlinearena/files/shots "$out/" || true
 adb logcat -d > "$out/logcat.txt" || true
-adb shell dumpsys gfxinfo com.tribalchief.offlinearena > "$out/gfx.txt" || true
+grep -E "INSTRUMENTATION_STATUS: (test|stack)=|^\s+at com.tribal|^OK|FAILURES|Tests run|^Time" "$out/result.txt" | uniq
+grep -E "FATAL|AndroidRuntime|ANR in|Process com.tribalchief.*died" "$out/logcat.txt" | head -40
 grep -q "^OK (" "$out/result.txt"

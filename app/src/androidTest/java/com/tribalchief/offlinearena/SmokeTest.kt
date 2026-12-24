@@ -4,9 +4,11 @@ import android.graphics.Bitmap
 import android.os.SystemClock
 import android.view.InputDevice
 import android.view.MotionEvent
-import androidx.test.core.app.ActivityScenario
+import android.content.Intent
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry
+import androidx.test.runner.lifecycle.Stage
 import com.tribalchief.offlinearena.domain.*
 import com.tribalchief.offlinearena.games.carrom.*
 import com.tribalchief.offlinearena.games.chess.*
@@ -25,11 +27,18 @@ import java.io.File
 @RunWith(AndroidJUnit4::class)
 class SmokeTest {
     private val ins = InstrumentationRegistry.getInstrumentation()
-    private lateinit var scenario: ActivityScenario<MainActivity>
+    private lateinit var activity: MainActivity
     private lateinit var c: ArenaController
 
-    @Before fun open() { scenario = ActivityScenario.launch(MainActivity::class.java); scenario.onActivity { c = it.model.controller }; SystemClock.sleep(2500) }
-    @After fun close() { scenario.close() }
+    // ActivityScenario waits for an idle main thread, which a screen full of animation never
+    // offers on a slow software renderer. Starting the activity directly avoids that.
+    @Before fun open() {
+        ins.targetContext.startActivity(Intent(ins.targetContext, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK))
+        val end = SystemClock.uptimeMillis() + 30_000; var a: MainActivity? = null
+        while (a == null && SystemClock.uptimeMillis() < end) { SystemClock.sleep(200); ui { a = ActivityLifecycleMonitorRegistry.getInstance().getActivitiesInStage(Stage.RESUMED).filterIsInstance<MainActivity>().firstOrNull() } }
+        activity = a ?: error("The app did not start"); c = activity.model.controller; SystemClock.sleep(2000)
+    }
+    @After fun close() { ui { activity.finish() }; SystemClock.sleep(800) }
 
     private fun ui(f: () -> Unit) = ins.runOnMainSync(f)
     private fun shot(name: String) {

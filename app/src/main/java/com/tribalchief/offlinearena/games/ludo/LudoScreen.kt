@@ -373,7 +373,8 @@ private fun LudoBoard(state: LudoState, transition: Transition<LudoState, LudoAc
                     val base = o + Offset(0f, cell * 0.30f * k)
                     // Light pool under the token with a ring running outwards.
                     val w = cell * (0.66f + 0.30f * spin); val f = w * 0.58f
-                    drawOval(Brush.radialGradient(listOf(Color.White.copy(alpha = 0.95f), Color.White.copy(alpha = 0.25f)), base, cell * 0.72f), base - Offset(cell * 0.68f, cell * 0.40f), Size(cell * 1.36f, cell * 0.80f))
+                    drawOval(Brush.radialGradient(listOf(Color.White, Color.White.copy(alpha = 0.62f)), base, cell * 0.72f), base - Offset(cell * 0.68f, cell * 0.40f), Size(cell * 1.36f, cell * 0.80f))
+                    drawOval(Color.White, base - Offset(cell * 0.68f, cell * 0.40f), Size(cell * 1.36f, cell * 0.80f), style = Stroke(cell * 0.06f))
                     drawOval(Color.White.copy(alpha = 1f - spin), base - Offset(w, f), Size(w * 2, f * 2), style = Stroke(cell * 0.08f))
                 }
                 pawn(o + Offset(0f, cell * 0.30f * k), cell * 1.14f * k, c, if (hot) 0.16f * bob else 0f)
