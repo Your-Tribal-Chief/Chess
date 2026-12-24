@@ -46,7 +46,7 @@ jobs:
       # nodes on every correct build, so comparing it proves the two ARM builds.
       - name: Check the ARM builds of Stockfish
         run: |
-          sudo apt-get update -qq && sudo apt-get install -y -qq qemu-user-static > /dev/null
+          sudo apt-get update -qq && sudo apt-get install -y -qq qemu-user > /dev/null
           BIN=$(ls -d "$ANDROID_HOME"/ndk/* | sort -V | tail -1)/toolchains/llvm/prebuilt/linux-x86_64/bin
           SRC=$(find /tmp/sf -name '*.cpp')
           DEF="-DNDEBUG -DUSE_PTHREADS -DNNUE_EMBEDDING_OFF -DUSE_POPCNT -std=c++17 -O3 -fno-exceptions -w -static"
@@ -55,7 +55,7 @@ jobs:
           wait
           cd /tmp/sf
           nodes() { "$@" bench 16 1 9 2>&1 | grep -a "Nodes searched" | grep -oE "[0-9]+"; }
-          A=$(nodes ./stockfish); B=$(nodes qemu-aarch64-static ./arm64); C=$(nodes qemu-arm-static ./arm32)
+          A=$(nodes ./stockfish); B=$(nodes qemu-aarch64 ./arm64); C=$(nodes qemu-arm ./arm32)
           echo "nodes: x86-64 $A, arm64 $B, armv7 $C"
           test -n "$A" && test "$A" = "$B" && test "$A" = "$C"
 
